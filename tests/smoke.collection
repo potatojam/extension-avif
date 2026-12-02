@@ -1,0 +1,8 @@
+name: "smoke"
+embedded_instances {
+  id: "smoke"
+  data: "components {\n"
+  "  id: \"test\"\n"
+  "  component: \"/tests/smoke.script\"\n"
+  "}\n"
+}

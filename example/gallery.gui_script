@@ -1,0 +1,116 @@
+local images = require "example.image_source"
+
+local options = {
+    { key = "local", label = "Bundled AVIF" },
+    { key = "avif", label = "HTTP AVIF" },
+    { key = "png", label = "HTTP PNG" },
+}
+local selected_color = vmath.vector4(0.13, 0.39, 0.40, 1)
+local idle_color = vmath.vector4(0.10, 0.20, 0.22, 1)
+local texture_a, texture_b = hash("ridgeline_a"), hash("ridgeline_b")
+
+local function decode_png(bytes)
+    return image.load(bytes, { premultiply_alpha = true, flip_vertically = true })
+end
+
+local function next_texture(self)
+    -- Keep the previous image visible until its replacement has uploaded.
+    return self.texture == texture_a and texture_b or texture_a
+end
+
+local function load_texture(self, bytes, callback)
+    return avif.load_texture(bytes, { gui = next_texture(self) }, callback)
+end
+
+local function show_image(self, result, reason)
+    local status = gui.get_node("gui_status")
+    if reason then
+        gui.set_text(status, reason .. " (tap to retry)")
+        return
+    end
+
+    local texture = result.texture
+    if not texture then
+        texture = next_texture(self)
+        local ok, err
+        if result.backend then
+            ok, err = avif.new_gui_texture(texture, result)
+        elseif result.type == "la" then
+            gui.set_text(status, "GUI requires RGB, RGBA or grayscale PNG")
+            return
+        else
+            -- Pixels are already bottom-up. Passing true skips the GUI upload's row-flip copy.
+            ok, err = gui.new_texture(texture, result.width, result.height, result.type, result.buffer, true)
+        end
+        if not ok then
+            gui.set_text(status, "Texture upload failed (" .. tostring(err) .. ")")
+            return
+        end
+    end
+    local preview = gui.get_node("preview")
+    local scale = math.min(400 / result.width, 300 / result.height)
+    gui.set_size(preview, vmath.vector3(result.width * scale, result.height * scale, 0))
+    gui.set_texture(preview, texture)
+    gui.set_enabled(preview, true)
+    if self.texture then gui.delete_texture(self.texture) end
+    self.texture = texture
+    gui.set_text(status, images.status(result, "image.load"))
+end
+
+local function make_buttons(panel, left)
+    local buttons = {}
+    for i, option in ipairs(options) do
+        local box = gui.new_box_node(vmath.vector3(left + 63 + (i - 1) * 137, 23, 0),
+            vmath.vector3(126, 32, 0))
+        gui.set_color(box, i == 1 and selected_color or idle_color)
+        local label = gui.new_text_node(vmath.vector3(), option.label)
+        gui.set_parent(label, box)
+        gui.set_font(label, "gallery")
+        gui.set_scale(label, vmath.vector3(0.40))
+        buttons[i] = { node = box, source = option.key, panel = panel }
+    end
+    return buttons
+end
+
+local function choose(self, button)
+    for _, item in ipairs(self.buttons[button.panel]) do
+        gui.set_color(item.node, item == button and selected_color or idle_color)
+    end
+    local status = gui.get_node(button.panel .. "_status")
+    gui.set_text(status, button.source == "local" and "Decoding..." or "Downloading...")
+    if button.panel == "gui" then
+        images.load(self, button.source, decode_png, load_texture, show_image)
+    else
+        msg.post("/landscape#load", "load_image", { source = button.source })
+    end
+end
+
+function init(self)
+    msg.post(".", "acquire_input_focus")
+    self.buttons = { gui = make_buttons("gui", 60), sprite = make_buttons("sprite", 500) }
+    gui.set_enabled(gui.get_node("preview"), false)
+    images.load(self, "local", decode_png, load_texture, show_image)
+end
+
+function on_input(self, action_id, action)
+    if action_id == hash("touch") and action.pressed then
+        for _, group in pairs(self.buttons) do
+            for _, button in ipairs(group) do
+                if gui.pick_node(button.node, action.x, action.y) then
+                    choose(self, button)
+                    return true
+                end
+            end
+        end
+    end
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("sprite_status") then
+        gui.set_text(gui.get_node("sprite_status"), message.text)
+    end
+end
+
+function final(self)
+    images.cancel(self)
+end

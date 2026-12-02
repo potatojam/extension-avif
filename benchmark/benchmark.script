@@ -1,0 +1,50 @@
+local function now()
+    return tonumber(html5.run("performance.now()"))
+end
+
+local function fail(message)
+    html5.run("window.avifBenchmarkError = " .. json.encode(tostring(message)))
+end
+
+local function decoded(self, result)
+    local ready = now()
+    if result.error or not result.buffer or not result.decode_ms then
+        fail(result.error or "Missing pixels or codec timing")
+        return
+    end
+    table.insert(self.samples, {
+        ready_ms = ready, callback_ms = ready - self.started, decode_ms = result.decode_ms,
+        width = result.width, height = result.height, backend = result.backend
+    })
+    if #self.samples == self.iterations then
+        -- Transfer one complete output for each run, after timing has finished.
+        local origin = html5.run("location.origin")
+        http.request(origin .. "/benchmark-pixels", "POST", function(_, _, response)
+            if response.status == 200 then
+                html5.run("window.avifBenchmarkSamples = " .. json.encode(self.samples))
+            else
+                fail("Pixel verification upload failed with status " .. response.status)
+            end
+        end, { ["Content-Type"] = "application/octet-stream" }, buffer.get_bytes(result.buffer, hash("rgba")))
+    else
+        -- Start the next decode on the next frame, after this callback returns.
+        self.ready = true
+    end
+end
+
+function init(self)
+    local params = "new URLSearchParams(location.search)"
+    self.backend = html5.run(params .. ".get('backend')") or "auto"
+    self.iterations = tonumber(html5.run(params .. ".get('iterations')")) or 1
+    self.data = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+    self.samples = {}
+    self.ready = true
+end
+
+function update(self, dt)
+    if not self.ready then return end
+    self.ready = false
+    self.started = now()
+    local id, err = avif.decode(self.data, decoded, self.backend)
+    if not id then fail(err or "Unable to submit decode") end
+end

@@ -1,0 +1,113 @@
+local checks = require "tests.texture_checks"
+
+local function finish(self, ok, details)
+    if self.finished then return end
+    self.finished = true
+    print(ok and "AVIF_TEXTURE_TEST_OK" or "AVIF_TEXTURE_TEST_FAILED", details)
+    if sys.get_sys_info().system_name == "HTML5" then
+        html5.run("window.avifTextureTest=" .. json.encode({ ok = ok, details = details }))
+    else
+        local output = sys.get_config_string("texture_test.output", "")
+        if output ~= "" then
+            local f = assert(io.open(output, "w"))
+            f:write(json.encode({ ok = ok, details = details }))
+            f:close()
+        end
+        msg.post("@system:", "exit", { code = ok and 0 or 1 })
+    end
+end
+
+local function placeholder(path)
+    return resource.create_texture(path, { width = 1, height = 1,
+        type = graphics.TEXTURE_TYPE_2D, format = graphics.TEXTURE_FORMAT_RGBA })
+end
+
+local function check_rgb_target(bytes)
+    -- Equal dimensions do not make an RGB destination compatible with alpha.
+    local name = resource.create_texture("/rgb.texturec", { width = 768, height = 576,
+        type = graphics.TEXTURE_TYPE_2D, format = graphics.TEXTURE_FORMAT_RGB })
+    local request, handle
+    request = assert(avif.load_texture(bytes, { resource = name }, checks.checked(function(_, result)
+        checks.check_result(result, request, name)
+        if sys.get_sys_info().system_name == "HTML5" then
+            -- A browser test can verify the texture before this script releases it.
+            html5.run("if (window.avifTextureProbe) window.avifRgbTexture = window.avifTextureProbe.read()")
+        end
+        handle = resource.get_texture_info(name).handle
+    end)))
+    -- Both requests refer to the original RGB destination when they are enqueued.
+    local again
+    again = assert(avif.load_texture(bytes, { resource = name }, checks.checked(function(_, updated)
+        checks.check_result(updated, again, name)
+        assert(resource.get_texture_info(name).handle == handle, "Compatible update replaced the texture")
+        resource.release(name)
+        msg.post("#gui", "run")
+    end)))
+end
+
+local run = checks.checked(function(self)
+    local bytes = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+    local name = placeholder("/test.texturec")
+    self.temporary = placeholder("/temporary.texturec")
+    local target = { resource = name }
+    local invalid, reason = avif.load_texture("not an image", target, checks.unexpected)
+    assert(invalid == nil and type(reason) == "string", "Invalid input was accepted")
+    local cancelled = assert(avif.load_texture(bytes, target, checks.unexpected))
+    assert(avif.cancel(cancelled) and not avif.cancel(cancelled), "Cancellation failed")
+
+    local removed = placeholder("/removed.texturec")
+    assert(avif.load_texture(bytes, { resource = removed }, checks.checked(function(_, stale)
+        assert(stale.error and not stale.texture, "Recreated resource inherited an old request")
+        assert(resource.get_texture_info(removed).width == 1, "Stale request changed the replacement")
+        resource.release(removed)
+        self.saw_removed = true
+    end)))
+    resource.release(removed)
+    assert(placeholder("/removed.texturec") == removed)
+
+    assert(avif.load_texture(bytes:sub(1, 48), target, checks.checked(function(_, truncated)
+        assert(truncated.error and not truncated.texture, "Truncated AVIF returned a texture")
+        assert(resource.get_texture_info(name).width == 1, "Failed decode modified the texture")
+        self.saw_truncated = true
+    end)))
+    msg.post("/temporary#gui", "disappear")
+    msg.post("/temporary#test", "run")
+    local request
+    request = assert(avif.load_texture(bytes, target, checks.checked(function(_, result)
+        assert(self.saw_removed and self.saw_truncated, "Missing error callback")
+        checks.check_result(result, request, name)
+        local info = resource.get_texture_info(name)
+        assert(info.width == 768 and info.height == 576, "Resource metadata was not resized")
+        self.upload = result.upload
+        resource.release(name)
+        assert(avif.decode(bytes, checks.checked(function(_, decoded)
+            assert(not decoded.error, decoded.error)
+            local stream = buffer.get_stream(decoded.buffer, hash("rgba"))
+            local sun = ((576 - 1 - 130) * 768 + 195) * 4
+            assert(#stream == 768 * 576 * 4 and stream[4] == 0
+                and stream[sun + 4] > 240 and stream[sun + 1] > stream[sun + 3], "CPU pixels changed")
+            check_rgb_target(bytes)
+        end)))
+    end)))
+end)
+
+function init(self)
+    self.elapsed = 0
+    run(self)
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("failed") then
+        finish(self, false, message.reason)
+    elseif message_id == hash("gui_done") then
+        local untouched = resource.get_texture_info(self.temporary).width == 1
+        resource.release(self.temporary)
+        finish(self, untouched, untouched and ("resource=" .. self.upload .. ",gui=" .. message.upload)
+            or "Request changed its target after the owning instance was deleted")
+    end
+end
+
+function update(self, dt)
+    self.elapsed = self.elapsed + dt
+    if self.elapsed > 45 then finish(self, false, "Callback timed out") end
+end

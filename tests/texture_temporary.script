@@ -1,0 +1,10 @@
+local checks = require "tests.texture_checks"
+
+-- An earlier request keeps this one queued until after the instance is deleted.
+function on_message(self, message_id)
+    if message_id == hash("run") then
+        local bytes = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+        assert(avif.load_texture(bytes, { resource = "/temporary.texturec" }, checks.unexpected))
+        go.delete()
+    end
+end

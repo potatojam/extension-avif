@@ -1,0 +1,8 @@
+[bootstrap]
+main_collection = /benchmark/compare/main.collectionc
+
+[project]
+custom_resources = /example/assets/ridgeline.avif,/example/http/web/images/ridgeline.png,/benchmark/compare/ridgeline.jpg
+
+[html5]
+show_fullscreen_button = 0

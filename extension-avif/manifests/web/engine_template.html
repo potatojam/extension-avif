@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script id="defold-avif-detect">
+    // Start the capability check while Defold is still loading. API presence
+    // alone does not tell us whether this browser can actually decode AVIF.
+    window.DefoldAvifSupport = (async function () {
+        const sample = 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAgAAAAIAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBIAAAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAK21kYXQSAAoHOAA2kBDQaTIWF4JjBMJJJJMggACQPr3Htz+vwlmJjg==';
+        const bytes = Uint8Array.from(atob(sample), function (c) { return c.charCodeAt(0); });
+        const blob = new Blob([bytes], {type: 'image/avif'});
+        if (typeof createImageBitmap === 'function') {
+            try {
+                const bitmap = await createImageBitmap(blob);
+                const valid = bitmap.width === 2 && bitmap.height === 2;
+                bitmap.close();
+                if (valid) return 'bitmap';
+            } catch (_) {}
+        }
+        // Some browsers support AVIF in an <img> before createImageBitmap.
+        const image = new Image();
+        const url = URL.createObjectURL(blob);
+        try {
+            const loaded = new Promise(function (resolve, reject) {
+                image.onload = resolve;
+                image.onerror = reject;
+            });
+            image.src = url;
+            await loaded;
+            return image.naturalWidth === 2 && image.naturalHeight === 2 ? 'image' : null;
+        } catch (_) {
+            return null;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    })().catch(function () { return null; }).then(function (method) {
+        if (!method) {
+            // Compile alongside the game download. Only a decode request needs an instance.
+            window.DefoldAvifPreload = (async function () {
+                const response = await fetch('avif/decoder.wasm');
+                if (!response.ok) return null;
+                const type = (response.headers.get('Content-Type') || '').split(';')[0].trim();
+                if (WebAssembly.compileStreaming && type === 'application/wasm') {
+                    return WebAssembly.compileStreaming(response);
+                }
+                return WebAssembly.compile(await response.arrayBuffer());
+            })().catch(function () { return null; });
+        }
+        return method;
+    });
+    </script>
+</head>
+</html>

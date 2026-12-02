@@ -1,0 +1,8 @@
+name: "benchmark"
+embedded_instances {
+  id: "benchmark"
+  data: "components {\n"
+  "  id: \"benchmark\"\n"
+  "  component: \"/benchmark/benchmark.script\"\n"
+  "}\n"
+}

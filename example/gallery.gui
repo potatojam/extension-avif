@@ -1,0 +1,95 @@
+script: "/example/gallery.gui_script"
+fonts { name: "gallery" font: "/example/gallery.font" }
+nodes {
+  id: "title"
+  type: TYPE_TEXT
+  position { x: 60 y: 480 z: 0 w: 1 }
+  size { x: 540 y: 54 z: 0 w: 1 }
+  color { x: 0.94 y: 0.97 z: 0.94 w: 1 }
+  font: "gallery"
+  text: "AVIF textures"
+  pivot: PIVOT_W
+  scale { x: 1.1 y: 1.1 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+nodes {
+  id: "asset"
+  type: TYPE_TEXT
+  position { x: 900 y: 478 z: 0 w: 1 }
+  size { x: 720 y: 54 z: 0 w: 1 }
+  color { x: 0.65 y: 0.78 z: 0.76 w: 1 }
+  font: "gallery"
+  text: "ridgeline  /  768 x 576"
+  pivot: PIVOT_E
+  scale { x: 0.39 y: 0.39 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+nodes {
+  id: "divider"
+  type: TYPE_BOX
+  position { x: 480 y: 440 z: 0 w: 1 }
+  size { x: 840 y: 1 z: 0 w: 1 }
+  color { x: 0.23 y: 0.35 z: 0.36 w: 1 }
+}
+nodes {
+  id: "preview"
+  type: TYPE_BOX
+  position { x: 260 y: 259 z: 0 w: 1 }
+  size { x: 400 y: 300 z: 0 w: 1 }
+  color { x: 1 y: 1 z: 1 w: 1 }
+}
+nodes {
+  id: "gui_label"
+  type: TYPE_TEXT
+  position { x: 60 y: 76 z: 0 w: 1 }
+  size { x: 540 y: 54 z: 0 w: 1 }
+  color { x: 0.94 y: 0.97 z: 0.94 w: 1 }
+  font: "gallery"
+  text: "GUI box node"
+  pivot: PIVOT_W
+  scale { x: 0.58 y: 0.58 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+nodes {
+  id: "sprite_label"
+  type: TYPE_TEXT
+  position { x: 500 y: 76 z: 0 w: 1 }
+  size { x: 540 y: 54 z: 0 w: 1 }
+  color { x: 0.94 y: 0.97 z: 0.94 w: 1 }
+  font: "gallery"
+  text: "Game object sprite"
+  pivot: PIVOT_W
+  scale { x: 0.58 y: 0.58 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+nodes {
+  id: "gui_status"
+  type: TYPE_TEXT
+  position { x: 60 y: 48 z: 0 w: 1 }
+  size { x: 850 y: 54 z: 0 w: 1 }
+  color { x: 0.65 y: 0.78 z: 0.76 w: 1 }
+  font: "gallery"
+  text: "Decoding..."
+  pivot: PIVOT_W
+  scale { x: 0.4 y: 0.4 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+nodes {
+  id: "sprite_status"
+  type: TYPE_TEXT
+  position { x: 500 y: 48 z: 0 w: 1 }
+  size { x: 850 y: 54 z: 0 w: 1 }
+  color { x: 0.65 y: 0.78 z: 0.76 w: 1 }
+  font: "gallery"
+  text: "Decoding..."
+  pivot: PIVOT_W
+  scale { x: 0.4 y: 0.4 z: 1 w: 1 }
+  outline_alpha: 0
+  shadow_alpha: 0
+}
+adjust_reference: ADJUST_REFERENCE_PARENT

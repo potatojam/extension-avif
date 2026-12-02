@@ -1,0 +1,8 @@
+/build/
+/.internal/
+/.editor_settings
+/.defold/
+/bundle/
+.DS_Store
+__pycache__/
+*.pyc

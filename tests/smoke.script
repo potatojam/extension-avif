@@ -1,0 +1,52 @@
+-- Run with Bob --settings tests/smoke.project and check the process exit code.
+local function finish(code, details)
+    print("AVIF smoke", code, details)
+    msg.post("@system:", "exit", { code = code })
+end
+
+local function check_pixels(self, result)
+    assert(not result.error, result.error)
+    assert(result.width == 768 and result.height == 576)
+    assert(result.id == self.good_id)
+    assert(self.saw_error, "Expected earlier decode to report truncation")
+    local rgba = buffer.get_stream(result.buffer, hash("rgba"))
+    assert(#rgba == 768 * 576 * 4)
+    assert(rgba[4] == 0) -- Transparent bottom-left corner.
+    local sun = ((576 - 1 - 130) * 768 + 195) * 4
+    assert(rgba[sun + 4] > 240 and rgba[sun + 1] > rgba[sun + 3])
+end
+
+local function run(self)
+    local bytes = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+    local function unexpected()
+        finish(1, "Cancelled or rejected decode invoked its callback")
+    end
+
+    local id, reason = avif.decode("not an image", unexpected)
+    assert(id == nil and type(reason) == "string")
+    local cancelled = assert(avif.decode(bytes, unexpected))
+    assert(avif.cancel(cancelled))
+    assert(not avif.cancel(cancelled))
+
+    -- Retain the AVIF brand but truncate the payload to test asynchronous errors.
+    assert(avif.decode(bytes:sub(1, 48), function(_, bad)
+        self.saw_error = bad.error ~= nil and bad.buffer == nil
+    end))
+    self.good_id = assert(avif.decode(bytes, function(instance, result)
+        local ok, err = pcall(check_pixels, instance, result)
+        if not ok then finish(1, err) return end
+        finish(0, result.backend)
+    end))
+    collectgarbage("collect")
+end
+
+function init(self)
+    local ok, err = pcall(run, self)
+    if not ok then finish(1, err) end
+    self.elapsed = 0
+end
+
+function update(self, dt)
+    self.elapsed = self.elapsed + dt
+    if self.elapsed > 20 then finish(1, "Callback timed out") end
+end

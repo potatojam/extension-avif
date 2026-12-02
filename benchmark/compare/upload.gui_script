@@ -1,0 +1,9 @@
+local compare = require "benchmark.compare.run"
+
+function init(self)
+    compare.init(self, "gui")
+end
+
+function update(self, dt)
+    compare.update(self)
+end

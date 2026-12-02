@@ -1,0 +1,11 @@
+name: "texture_test"
+embedded_instances {
+  id: "tests"
+  data: "components { id: \"test\" component: \"/tests/texture.script\" }\n"
+        "components { id: \"gui\" component: \"/tests/texture.gui\" }\n"
+}
+embedded_instances {
+  id: "temporary"
+  data: "components { id: \"test\" component: \"/tests/texture_temporary.script\" }\n"
+        "components { id: \"gui\" component: \"/tests/texture.gui\" }\n"
+}

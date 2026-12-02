@@ -1,0 +1,38 @@
+/* libavif 1.4.2 ships a portable scaler from libyuv 1880. Keep its C
+ * symbols private to libavif when linking the SIMD converter from libyuv
+ * 1924 in the same engine. The web build only uses the bundled scaler.
+ */
+#pragma once
+
+#define CopyPlane defold_avif_CopyPlane
+#define CopyPlane_16 defold_avif_CopyPlane_16
+#define CopyRow_C defold_avif_CopyRow_C
+#define FixedDiv1_C defold_avif_FixedDiv1_C
+#define FixedDiv_C defold_avif_FixedDiv_C
+#define InterpolateRow_16_C defold_avif_InterpolateRow_16_C
+#define InterpolateRow_C defold_avif_InterpolateRow_C
+#define ScaleAddRow_16_C defold_avif_ScaleAddRow_16_C
+#define ScaleAddRow_C defold_avif_ScaleAddRow_C
+#define ScaleColsUp2_16_C defold_avif_ScaleColsUp2_16_C
+#define ScaleColsUp2_C defold_avif_ScaleColsUp2_C
+#define ScaleCols_16_C defold_avif_ScaleCols_16_C
+#define ScaleCols_C defold_avif_ScaleCols_C
+#define ScaleFilterCols64_16_C defold_avif_ScaleFilterCols64_16_C
+#define ScaleFilterCols64_C defold_avif_ScaleFilterCols64_C
+#define ScaleFilterCols_16_C defold_avif_ScaleFilterCols_16_C
+#define ScaleFilterCols_C defold_avif_ScaleFilterCols_C
+#define ScaleFilterReduce defold_avif_ScaleFilterReduce
+#define ScalePlane defold_avif_ScalePlane
+#define ScalePlaneVertical defold_avif_ScalePlaneVertical
+#define ScalePlaneVertical_16 defold_avif_ScalePlaneVertical_16
+#define ScalePlane_12 defold_avif_ScalePlane_12
+#define ScalePlane_16 defold_avif_ScalePlane_16
+#define ScaleRowUp2_Bilinear_16_Any_C defold_avif_ScaleRowUp2_Bilinear_16_Any_C
+#define ScaleRowUp2_Bilinear_16_C defold_avif_ScaleRowUp2_Bilinear_16_C
+#define ScaleRowUp2_Bilinear_Any_C defold_avif_ScaleRowUp2_Bilinear_Any_C
+#define ScaleRowUp2_Bilinear_C defold_avif_ScaleRowUp2_Bilinear_C
+#define ScaleRowUp2_Linear_16_Any_C defold_avif_ScaleRowUp2_Linear_16_Any_C
+#define ScaleRowUp2_Linear_16_C defold_avif_ScaleRowUp2_Linear_16_C
+#define ScaleRowUp2_Linear_Any_C defold_avif_ScaleRowUp2_Linear_Any_C
+#define ScaleRowUp2_Linear_C defold_avif_ScaleRowUp2_Linear_C
+#define ScaleSlope defold_avif_ScaleSlope

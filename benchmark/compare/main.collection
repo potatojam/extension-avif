@@ -1,0 +1,12 @@
+name: "compare"
+embedded_instances {
+  id: "benchmark"
+  data: "components {\n"
+    " id: \"gui\"\n"
+    " component: \"/benchmark/compare/upload.gui\"\n"
+    "}\n"
+    "components {\n"
+    " id: \"resource\"\n"
+    " component: \"/benchmark/compare/upload.script\"\n"
+    "}\n"
+}

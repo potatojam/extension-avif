@@ -1,0 +1,48 @@
+local checks = require "tests.texture_checks"
+local name = hash("texture_test")
+local removed = hash("removed")
+
+local run = checks.checked(function(self)
+    local bytes = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+    local target = { gui = name }
+    local first
+    first = assert(avif.load_texture(bytes, target, checks.checked(function(_, created)
+        checks.check_result(created, first, name)
+        local node = gui.new_box_node(vmath.vector3(), vmath.vector3(10, 10, 0))
+        gui.set_texture(node, name)
+        assert(gui.get_texture(node) == name)
+
+        assert(gui.new_texture(removed, 1, 1, "rgba", string.rep("\0", 4)))
+        assert(avif.load_texture(bytes, { gui = removed }, checks.checked(function(_, stale)
+            assert(stale.error and not stale.texture, "Deleted GUI texture was recreated")
+            self.saw_removed = true
+        end)))
+        gui.delete_texture(removed)
+
+        local second
+        second = assert(avif.load_texture(bytes, target, checks.checked(function(_, updated)
+            assert(self.saw_removed, "Missing deleted GUI texture callback")
+            assert(self.saw_overlap, "Missing queued GUI update")
+            checks.check_result(updated, second, name)
+            assert(gui.get_texture(node) == name, "Node lost its texture after an update")
+            gui.delete_node(node)
+            gui.delete_texture(name)
+            msg.post("/tests#test", "gui_done", { upload = updated.upload })
+        end)))
+    end)))
+    -- Both requests target a name that will be created by the first queued request.
+    local overlap
+    overlap = assert(avif.load_texture(bytes, target, checks.checked(function(_, updated)
+        checks.check_result(updated, overlap, name)
+        self.saw_overlap = true
+    end)))
+end)
+
+function on_message(self, message_id)
+    if message_id == hash("run") then
+        run(self)
+    elseif message_id == hash("disappear") then
+        local bytes = assert(sys.load_resource("/example/assets/ridgeline.avif"))
+        assert(avif.load_texture(bytes, { gui = "orphan" }, checks.unexpected))
+    end
+end

@@ -1,0 +1,18 @@
+name: "main"
+instances {
+  id: "landscape"
+  prototype: "/example/landscape.go"
+  position { x: 700 y: 259 z: 0 }
+  rotation { x: 0 y: 0 z: 0 w: 1 }
+}
+embedded_instances {
+  id: "interface"
+  data: "components {\n"
+    "  id: \"gui\"\n"
+    "  component: \"/example/gallery.gui\"\n"
+    "  position { x: 0 y: 0 z: 0 }\n"
+    "  rotation { x: 0 y: 0 z: 0 w: 1 }\n"
+    "}\n"
+  position { x: 0 y: 0 z: 0 }
+  rotation { x: 0 y: 0 z: 0 w: 1 }
+}

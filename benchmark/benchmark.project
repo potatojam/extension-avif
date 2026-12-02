@@ -1,0 +1,5 @@
+[bootstrap]
+main_collection = /benchmark/main.collectionc
+
+[html5]
+show_fullscreen_button = 0

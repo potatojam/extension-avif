@@ -1,0 +1,85 @@
+local images = require "example.image_source"
+
+local texture_formats = {
+    rgb = graphics.TEXTURE_FORMAT_RGB, rgba = graphics.TEXTURE_FORMAT_RGBA,
+    l = graphics.TEXTURE_FORMAT_LUMINANCE, la = graphics.TEXTURE_FORMAT_LUMINANCE_ALPHA,
+}
+
+local function show_status(message)
+    msg.post("/interface#gui", "sprite_status", { text = message })
+end
+
+local function decode_png(bytes)
+    -- A sprite texture resource accepts a Defold buffer with the bottom row first.
+    return image.load_buffer(bytes, { premultiply_alpha = true, flip_vertically = true })
+end
+
+local function load_texture(self, bytes, callback)
+    if not self.texture then
+        self.texture = resource.create_texture("/ridgeline.texturec", {
+            width = 1, height = 1,
+            type = graphics.TEXTURE_TYPE_2D, format = graphics.TEXTURE_FORMAT_RGBA,
+        })
+    end
+    return avif.load_texture(bytes, { resource = self.texture }, callback)
+end
+
+local function show_image(self, result, reason)
+    if reason then
+        show_status(reason .. " (tap to retry)")
+        return
+    end
+
+    local w, h = result.width, result.height
+    if result.buffer then
+        local format = texture_formats[result.type or "rgba"]
+        if not format then
+            show_status("Unsupported PNG texture format")
+            return
+        end
+        local params = { width = w, height = h, type = graphics.TEXTURE_TYPE_2D, format = format }
+        if self.texture then
+            resource.set_texture(self.texture, params, result.buffer)
+        else
+            self.texture = resource.create_texture("/ridgeline.texturec", params, result.buffer)
+        end
+    end
+
+    if not self.atlas then
+        -- Atlas UVs are normalized on creation. A unit quad continues to cover
+        -- the full texture after a later HTTP response changes its dimensions.
+        self.atlas = resource.create_atlas("/ridgeline.texturesetc", {
+            texture = self.texture,
+            animations = {{ id = "ridgeline", width = 1, height = 1, frames = { 1 } }},
+            geometries = {{
+                vertices = { 0, 0, 0, 1, 1, 1, 1, 0 },
+                uvs = { 0, 0, 0, h, w, h, w, 0 },
+                indices = { 0, 1, 2, 0, 2, 3 },
+            }},
+        })
+        go.set("#sprite", "image", self.atlas)
+        sprite.play_flipbook("#sprite", "ridgeline")
+    end
+    local scale = math.min(400 / w, 300 / h)
+    go.set_scale(vmath.vector3(w * scale, h * scale, 1))
+    msg.post("#sprite", "enable")
+    show_status(images.status(result, "image.load_buffer"))
+end
+
+function init(self)
+    msg.post("@render:", "use_fixed_fit_projection")
+    msg.post("#sprite", "disable")
+    images.load(self, "local", decode_png, load_texture, show_image)
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("load_image") then
+        images.load(self, message.source, decode_png, load_texture, show_image)
+    end
+end
+
+function final(self)
+    images.cancel(self)
+    if self.atlas then resource.release(self.atlas) end
+    if self.texture then resource.release(self.texture) end
+end

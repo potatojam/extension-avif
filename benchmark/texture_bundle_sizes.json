@@ -1,0 +1,294 @@
+{
+  "wasm-web": {
+    "dual": {
+      "ExtensionAVIF.wasm": {
+        "raw": 3033712,
+        "gzip9": 1238734,
+        "brotli11": 941304,
+        "sha256": "f68d978a876bb14b6a85f50bd896967ea1a0fae41a35bf25ffa3892f230a4711"
+      },
+      "ExtensionAVIF_wasm.js": {
+        "raw": 265951,
+        "gzip9": 61784,
+        "brotli11": 53434,
+        "sha256": "6884c1c4079fe7a4774240cc7d2358e7b0ff8f10f15c32eb9692f41dbdf35ef0"
+      },
+      "dmloader.js": {
+        "raw": 63309,
+        "gzip9": 15292,
+        "brotli11": 13236,
+        "sha256": "a2fdc35de16e66d787e8a42cf4636099ec5312a9c8005deda4335e2e83539c9e"
+      },
+      "index.html": {
+        "raw": 14358,
+        "gzip9": 5290,
+        "brotli11": 4307,
+        "sha256": "c2c6ff7949713f58c0a26b5dc67eb0f56b0682bc8c30e2223d2918c72ef1b5d8"
+      },
+      "avif/decoder.wasm": {
+        "raw": 515949,
+        "gzip9": 220053,
+        "brotli11": 181575,
+        "sha256": "bd3f0ce4bf2275196c8cba1fee48e64a78e9489e1705e0acf1dc921052480152"
+      },
+      "engine": {
+        "raw": 3299663,
+        "gzip9": 1300518,
+        "brotli11": 994738
+      },
+      "startup": {
+        "raw": 3377330,
+        "gzip9": 1321100,
+        "brotli11": 1012281
+      }
+    },
+    "stock": {
+      "ExtensionAVIF.wasm": {
+        "raw": 3026948,
+        "gzip9": 1235643,
+        "brotli11": 939108,
+        "sha256": "b3c80bc323d6b3dbdba06cd30be442f637fb295923d12421d850d1c9000e2b5e"
+      },
+      "ExtensionAVIF_wasm.js": {
+        "raw": 257022,
+        "gzip9": 59081,
+        "brotli11": 51211,
+        "sha256": "c221ba855ee7ce0492f913b203d5ef328bf44f4e92cc545e7c9e4328483b0fe7"
+      },
+      "dmloader.js": {
+        "raw": 63309,
+        "gzip9": 15292,
+        "brotli11": 13239,
+        "sha256": "45e1ef3ada11a4b4bb16c5fa4cfa4fd285b67d8905dda1634370c3b7b6bd62dc"
+      },
+      "index.html": {
+        "raw": 11749,
+        "gzip9": 4217,
+        "brotli11": 3426,
+        "sha256": "86c1cf670458f7f4e0811762b9f5b6b7c7b3973193f503829fc5cd69f775191d"
+      },
+      "engine": {
+        "raw": 3283970,
+        "gzip9": 1294724,
+        "brotli11": 990319
+      },
+      "startup": {
+        "raw": 3359028,
+        "gzip9": 1314233,
+        "brotli11": 1006984
+      }
+    },
+    "pixels": {
+      "ExtensionAVIF.wasm": {
+        "raw": 3030434,
+        "gzip9": 1237023,
+        "brotli11": 940233,
+        "sha256": "1a83dd5d24e64ff8d0e3597d906042025c3b8e00d24207e5e91d5dd8a64d9e91"
+      },
+      "ExtensionAVIF_wasm.js": {
+        "raw": 262176,
+        "gzip9": 60568,
+        "brotli11": 52498,
+        "sha256": "825d9fb5873d80bfc749cb7c0fef524385efd38186077dcbe8358903f747e5e7"
+      },
+      "dmloader.js": {
+        "raw": 63309,
+        "gzip9": 15291,
+        "brotli11": 13243,
+        "sha256": "085b0b9c7ace3c4eef26781a5c12a990198f970ba3d0c95841227bbbb442d7d3"
+      },
+      "index.html": {
+        "raw": 14358,
+        "gzip9": 5290,
+        "brotli11": 4307,
+        "sha256": "c2c6ff7949713f58c0a26b5dc67eb0f56b0682bc8c30e2223d2918c72ef1b5d8"
+      },
+      "avif/decoder.wasm": {
+        "raw": 515949,
+        "gzip9": 220053,
+        "brotli11": 181575,
+        "sha256": "bd3f0ce4bf2275196c8cba1fee48e64a78e9489e1705e0acf1dc921052480152"
+      },
+      "engine": {
+        "raw": 3292610,
+        "gzip9": 1297591,
+        "brotli11": 992731
+      },
+      "startup": {
+        "raw": 3370277,
+        "gzip9": 1318172,
+        "brotli11": 1010281
+      }
+    },
+    "over_stock": {
+      "engine": {
+        "raw": 15693,
+        "gzip9": 5794,
+        "brotli11": 4419
+      },
+      "startup": {
+        "raw": 18302,
+        "gzip9": 6867,
+        "brotli11": 5297
+      }
+    },
+    "over_pixels": {
+      "engine": {
+        "raw": 7053,
+        "gzip9": 2927,
+        "brotli11": 2007
+      },
+      "startup": {
+        "raw": 7053,
+        "gzip9": 2928,
+        "brotli11": 2000
+      }
+    }
+  },
+  "wasm_pthread-web": {
+    "dual": {
+      "ExtensionAVIF_pthread.wasm": {
+        "raw": 3048392,
+        "gzip9": 1244151,
+        "brotli11": 945751,
+        "sha256": "881eb6f99f19ad118874e29a6eb5b31dd7e4e4d0358da2aa076a2269fab8f7fd"
+      },
+      "ExtensionAVIF_pthread_wasm.js": {
+        "raw": 288395,
+        "gzip9": 66744,
+        "brotli11": 57298,
+        "sha256": "750ceb1b88530143c4138aced6652aa35026c6362b5be635d0127035d360932b"
+      },
+      "dmloader.js": {
+        "raw": 63308,
+        "gzip9": 15290,
+        "brotli11": 13238,
+        "sha256": "7da59af8f546226c6c5c41fde744523596e982d437b7e61504bf84447c80e848"
+      },
+      "index.html": {
+        "raw": 14211,
+        "gzip9": 5277,
+        "brotli11": 4295,
+        "sha256": "ef4fe02a881d78a055fb81a86307771747b0bf856360e19c10f4853e4118e0cd"
+      },
+      "avif/decoder.wasm": {
+        "raw": 515949,
+        "gzip9": 220053,
+        "brotli11": 181575,
+        "sha256": "bd3f0ce4bf2275196c8cba1fee48e64a78e9489e1705e0acf1dc921052480152"
+      },
+      "engine": {
+        "raw": 3336787,
+        "gzip9": 1310895,
+        "brotli11": 1003049
+      },
+      "startup": {
+        "raw": 3414306,
+        "gzip9": 1331462,
+        "brotli11": 1020582
+      }
+    },
+    "stock": {
+      "ExtensionAVIF_pthread.wasm": {
+        "raw": 3041595,
+        "gzip9": 1240752,
+        "brotli11": 943524,
+        "sha256": "e457a8a1f953ca17a7bef585d56bd3c0406c4e3903f0919130b7baa76f3eb6d8"
+      },
+      "ExtensionAVIF_pthread_wasm.js": {
+        "raw": 279420,
+        "gzip9": 64048,
+        "brotli11": 55172,
+        "sha256": "c85604d65832147cd189b0176fcced6160e20bd5df141e9cd0adabf60c7582e3"
+      },
+      "dmloader.js": {
+        "raw": 63308,
+        "gzip9": 15292,
+        "brotli11": 13233,
+        "sha256": "78572e6555cb505ec518af975c677a7d478c8d5ba5b1aa988409761ed9de3be0"
+      },
+      "index.html": {
+        "raw": 11602,
+        "gzip9": 4201,
+        "brotli11": 3378,
+        "sha256": "6ee56359172105ba660b2cd6e5ca2aa3c3c4b2755fb42c5456e7d649b294f804"
+      },
+      "engine": {
+        "raw": 3321015,
+        "gzip9": 1304800,
+        "brotli11": 998696
+      },
+      "startup": {
+        "raw": 3395925,
+        "gzip9": 1324293,
+        "brotli11": 1015307
+      }
+    },
+    "pixels": {
+      "ExtensionAVIF_pthread.wasm": {
+        "raw": 3045086,
+        "gzip9": 1242458,
+        "brotli11": 944742,
+        "sha256": "7571fcba37bd06ef9fa5ef780ffb14bd0098487f55774d64db49f65ec70c2465"
+      },
+      "ExtensionAVIF_pthread_wasm.js": {
+        "raw": 284622,
+        "gzip9": 65564,
+        "brotli11": 56322,
+        "sha256": "42bb95e338c4f5cea70e7229a0bdf0e11c755d8820d6e975aa2b16a424fb3c2f"
+      },
+      "dmloader.js": {
+        "raw": 63308,
+        "gzip9": 15292,
+        "brotli11": 13238,
+        "sha256": "807e1f2aec9b4b2ccdc4ab964e483ef9cd31437b43ef68566e6d741775bf1b12"
+      },
+      "index.html": {
+        "raw": 14211,
+        "gzip9": 5277,
+        "brotli11": 4295,
+        "sha256": "ef4fe02a881d78a055fb81a86307771747b0bf856360e19c10f4853e4118e0cd"
+      },
+      "avif/decoder.wasm": {
+        "raw": 515949,
+        "gzip9": 220053,
+        "brotli11": 181575,
+        "sha256": "bd3f0ce4bf2275196c8cba1fee48e64a78e9489e1705e0acf1dc921052480152"
+      },
+      "engine": {
+        "raw": 3329708,
+        "gzip9": 1308022,
+        "brotli11": 1001064
+      },
+      "startup": {
+        "raw": 3407227,
+        "gzip9": 1328591,
+        "brotli11": 1018597
+      }
+    },
+    "over_stock": {
+      "engine": {
+        "raw": 15772,
+        "gzip9": 6095,
+        "brotli11": 4353
+      },
+      "startup": {
+        "raw": 18381,
+        "gzip9": 7169,
+        "brotli11": 5275
+      }
+    },
+    "over_pixels": {
+      "engine": {
+        "raw": 7079,
+        "gzip9": 2873,
+        "brotli11": 1985
+      },
+      "startup": {
+        "raw": 7079,
+        "gzip9": 2871,
+        "brotli11": 1985
+      }
+    }
+  }
+}

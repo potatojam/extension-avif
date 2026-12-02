@@ -1,0 +1,26 @@
+[project]
+title = Extension AVIF
+custom_resources = /example/assets/ridgeline.avif
+bundle_resources = /example/http
+
+[bootstrap]
+main_collection = /example/main.collectionc
+
+[library]
+include_dirs = extension-avif
+
+[display]
+width = 960
+height = 540
+
+[render]
+clear_color_red = 0.051
+clear_color_green = 0.110
+clear_color_blue = 0.133
+clear_color_alpha = 1.0
+
+[shader]
+exclude_gles_sm100 = 0
+
+[input]
+game_binding = /builtins/input/all.input_bindingc
