@@ -2,12 +2,25 @@
 #if !defined(DM_PLATFORM_HTML5)
 
 #include <avif/avif.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #if !defined(__wasm__) && !defined(__EMSCRIPTEN__)
 #include "convert_native.h"
 #endif
+
+// All public errors consist of a literal prefix and an optional libavif result.
+static void SetError(char* out, size_t capacity, const char* message, const char* detail = "") {
+    if (!capacity) return;
+    while (capacity > 1 && *message) {
+        *out++ = *message++;
+        --capacity;
+    }
+    while (capacity > 1 && *detail) {
+        *out++ = *detail++;
+        --capacity;
+    }
+    *out = '\0';
+}
 
 void AvifClose(AvifPlan* plan) {
     if (plan->decoder) avifDecoderDestroy(plan->decoder);
@@ -17,12 +30,12 @@ void AvifClose(AvifPlan* plan) {
 bool AvifOpen(const uint8_t* data, size_t size, AvifPlan* plan, char* error, size_t error_size) {
     *plan = AvifPlan();
     if (!data || !size || size > AVIF_INPUT_LIMIT) {
-        snprintf(error, error_size, "AVIF input must be between 1 byte and 32 MiB");
+        SetError(error, error_size, "AVIF input must be between 1 byte and 32 MiB");
         return false;
     }
     avifDecoder* d = avifDecoderCreate();
     if (!d) {
-        snprintf(error, error_size, "Unable to allocate AVIF decoder");
+        SetError(error, error_size, "Unable to allocate AVIF decoder");
         return false;
     }
     d->codecChoice = AVIF_CODEC_CHOICE_DAV1D;
@@ -34,7 +47,7 @@ bool AvifOpen(const uint8_t* data, size_t size, AvifPlan* plan, char* error, siz
     avifResult r = avifDecoderSetIOMemory(d, data, size);
     if (r == AVIF_RESULT_OK) r = avifDecoderParse(d);
     if (r != AVIF_RESULT_OK) {
-        snprintf(error, error_size, "AVIF parse failed: %s", avifResultToString(r));
+        SetError(error, error_size, "AVIF parse failed: ", avifResultToString(r));
         avifDecoderDestroy(d);
         return false;
     }
@@ -43,7 +56,7 @@ bool AvifOpen(const uint8_t* data, size_t size, AvifPlan* plan, char* error, siz
     if (!AvifValidDimensions(image->width, image->height) || d->imageCount != 1 ||
         ((image->transformFlags & AVIF_TRANSFORM_CLAP) &&
          !avifCropRectFromCleanApertureBox(&crop, &image->clap, image->width, image->height, &d->diag))) {
-        snprintf(error, error_size, "Expected a still AVIF with valid display dimensions");
+        SetError(error, error_size, "Expected a still AVIF with valid display dimensions");
         avifDecoderDestroy(d);
         return false;
     }
@@ -95,7 +108,7 @@ static void CopyTransformed(const AvifPlan& plan, const avifRGBImage& rgb, uint8
 bool AvifRead(const AvifPlan& plan, uint8_t* pixels, char* error, size_t error_size) {
     avifResult r = avifDecoderNextImage(plan.decoder);
     if (r != AVIF_RESULT_OK) {
-        snprintf(error, error_size, "AV1 decode failed: %s", avifResultToString(r));
+        SetError(error, error_size, "AV1 decode failed: ", avifResultToString(r));
         return false;
     }
     const avifImage* image = plan.decoder->image;
@@ -138,7 +151,7 @@ bool AvifRead(const AvifPlan& plan, uint8_t* pixels, char* error, size_t error_s
         r = rgb.pixels ? avifImageYUVToRGB(image, &rgb) : AVIF_RESULT_OUT_OF_MEMORY;
     }
     if (r != AVIF_RESULT_OK) {
-        snprintf(error, error_size, "AVIF color conversion failed: %s", avifResultToString(r));
+        SetError(error, error_size, "AVIF color conversion failed: ", avifResultToString(r));
     } else if (scratch_needed) {
         CopyTransformed(display, rgb, pixels);
     } else {
@@ -165,7 +178,7 @@ extern "C" bool avif_decode_rgba(const uint8_t* data, size_t size, AvifImage* ou
     if (!AvifOpen(data, size, &plan, error, error_size)) return false;
     uint8_t* pixels = static_cast<uint8_t*>(malloc(plan.width * plan.height * 4));
     bool ok = pixels && AvifRead(plan, pixels, error, error_size);
-    if (!pixels) snprintf(error, error_size, "Unable to allocate AVIF pixels");
+    if (!pixels) SetError(error, error_size, "Unable to allocate AVIF pixels");
     if (ok) {
         out->pixels = pixels;
         out->width = plan.width;

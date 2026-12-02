@@ -1,0 +1,17 @@
+--- a/convert_native.h
++++ b/convert_native.h
+@@ -26,4 +26,14 @@
+ // stride lets libyuv produce the engine's bottom-up layout during conversion.
+ static bool AvifConvertNative(const avifImage* image, uint8_t* output, int output_stride) {
++    if (image->depth == 10 && image->yuvFormat == AVIF_PIXEL_FORMAT_YUV420 &&
++        image->yuvChromaSamplePosition == AVIF_CHROMA_SAMPLE_POSITION_UNKNOWN && !image->alphaPlane) {
++        const libyuv::YuvConstants* matrix = AvifNativeMatrix(image);
++        if (!matrix) return false;
++        return libyuv::I010ToARGBMatrixFilter(
++            reinterpret_cast<const uint16_t*>(image->yuvPlanes[AVIF_CHAN_Y]), image->yuvRowBytes[AVIF_CHAN_Y] / 2,
++            reinterpret_cast<const uint16_t*>(image->yuvPlanes[AVIF_CHAN_V]), image->yuvRowBytes[AVIF_CHAN_V] / 2,
++            reinterpret_cast<const uint16_t*>(image->yuvPlanes[AVIF_CHAN_U]), image->yuvRowBytes[AVIF_CHAN_U] / 2,
++            output, output_stride, matrix, image->width, image->height, libyuv::kFilterBilinear) == 0;
++    }
+     if (image->depth != 8) return false;
+     const bool subsampled = image->yuvFormat == AVIF_PIXEL_FORMAT_YUV420;

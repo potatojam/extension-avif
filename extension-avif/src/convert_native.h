@@ -25,7 +25,6 @@ static const libyuv::YuvConstants* AvifNativeMatrix(const avifImage* image) {
 // The caller passes the address of the first displayed scanline. A negative
 // stride lets libyuv produce the engine's bottom-up layout during conversion.
 static bool AvifConvertNative(const avifImage* image, uint8_t* output, int output_stride) {
-    if (image->depth != 8) return false;
     const bool subsampled = image->yuvFormat == AVIF_PIXEL_FORMAT_YUV420;
     if (!subsampled && image->yuvFormat != AVIF_PIXEL_FORMAT_YUV444) return false;
     if (subsampled && image->yuvChromaSamplePosition != AVIF_CHROMA_SAMPLE_POSITION_UNKNOWN) return false;
@@ -40,6 +39,15 @@ static bool AvifConvertNative(const avifImage* image, uint8_t* output, int outpu
     const int stride_v = image->yuvRowBytes[AVIF_CHAN_V];
     const int width = image->width;
     const int height = image->height;
+    if (image->depth == 10 && subsampled && !image->alphaPlane) {
+        // libyuv counts 16-bit input samples per stride. The RGBA stride is in bytes.
+        return libyuv::I010ToARGBMatrixFilter(
+            reinterpret_cast<const uint16_t*>(y), stride_y / 2,
+            reinterpret_cast<const uint16_t*>(v), stride_v / 2,
+            reinterpret_cast<const uint16_t*>(u), stride_u / 2,
+            output, output_stride, matrix, width, height, libyuv::kFilterBilinear) == 0;
+    }
+    if (image->depth != 8) return false;
     if (image->alphaPlane) {
         const int multiply = !image->alphaPremultiplied;
         if (subsampled) {

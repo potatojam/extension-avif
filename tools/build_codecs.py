@@ -83,6 +83,37 @@ def libyuv_source():
     return directory
 
 
+def web_dav1d(source, target):
+    # This private copy is shared by the two web engines. Each call to
+    # dav1d_open uses one task and one frame context, including for tiled AVIF.
+    directory = target / "dav1d-src"
+    if not directory.exists():
+        shutil.copytree(source, directory)
+    edits = {
+        "meson.build": [("thread_dependency = dependency('threads')", "thread_dependency = declare_dependency()")],
+        # A one-bit count lets the C compiler discard branches for two or more
+        # threads across translation units. Dav1dContext is opaque to libavif.
+        "src/internal.h": [("    unsigned n_fc;", "    unsigned n_fc : 1;"),
+                           ("    unsigned n_tc;", "    unsigned n_tc : 1;")],
+        "src/lib.c": [
+            ("    pthread_attr_t thread_attr;",
+             "    validate_input_or_ret(s->n_threads == 1 && s->max_frame_delay == 1, DAV1D_ERR(EINVAL));\n"
+             "    pthread_attr_t thread_attr;"),
+            ("    get_num_threads(c, s, &c->n_tc, &c->n_fc);", "    c->n_tc = c->n_fc = 1;"),
+        ],
+    }
+    for relative, replacements in edits.items():
+        text = (source / relative).read_text()
+        for before, after in replacements:
+            if text.count(before) != 1:
+                raise ValueError(f"Review standalone WASM changes against the pinned dav1d {relative}")
+            text = text.replace(before, after)
+        path = directory / relative
+        if path.read_text() != text:
+            path.write_text(text)
+    return directory
+
+
 def build(platform, sources, meson, args):
     target = WORK / platform
     target.mkdir(parents=True, exist_ok=True)
@@ -96,7 +127,8 @@ def build(platform, sources, meson, args):
     strip = shutil.which("strip")
     windows = platform == "x86_64-win32"
     lib_prefix, lib_suffix = ("", ".lib") if windows else ("lib", ".a")
-    common_cflags = "-Os -DNDEBUG -ffunction-sections -fdata-sections"
+    optimization = "-Oz" if platform == WEB_TARGET else "-Os"
+    common_cflags = optimization + " -DNDEBUG -ffunction-sections -fdata-sections"
     if platform in ANDROID_TARGETS:
         ndk = (args.ndk or Path(os.environ.get("ANDROID_NDK_HOME", ""))).resolve()
         if not (ndk / "build/cmake/android.toolchain.cmake").exists():
@@ -127,22 +159,13 @@ def build(platform, sources, meson, args):
         env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
         env["EM_CONFIG"] = str(emsdk / ".emscripten")
         machine = {"system": "emscripten", "cpu_family": "wasm32", "cpu": "wasm32", "endian": "little"}
-        cmake_args = [f"-DCMAKE_TOOLCHAIN_FILE={binary.as_posix()}/cmake/Modules/Platform/Emscripten.cmake"]
+        cmake_args = [f"-DCMAKE_TOOLCHAIN_FILE={binary.as_posix()}/cmake/Modules/Platform/Emscripten.cmake",
+                      f"-DCMAKE_PROJECT_INCLUDE={(ROOT / 'tools/sidecar.cmake').as_posix()}"]
         # Also pass c_args on reconfigure. Meson caches the flags read from a
         # cross file on the initial setup, including older non-LTO builds.
-        meson_args.extend(["-Denable_asm=false", "-Dc_args=" + common_cflags])
-        # The independent decoder uses Emscripten's single-threaded libc stubs
-        # even when the game itself uses the pthread engine.
+        meson_args.append("-Dc_args=" + common_cflags)
         sources = dict(sources)
-        single = target / "dav1d-src"
-        if not single.exists():
-            shutil.copytree(sources["dav1d"], single)
-            path = single / "meson.build"
-            text = path.read_text()
-            before = "thread_dependency = dependency('threads')"
-            assert text.count(before) == 1
-            path.write_text(text.replace(before, "thread_dependency = declare_dependency()"))
-        sources["dav1d"] = single
+        sources["dav1d"] = web_dav1d(sources["dav1d"], target)
     elif platform.endswith("-linux"):
         from desktop_toolchains import linux_toolchain
         c, cpp, ar, strip, machine, cmake_args = linux_toolchain(platform, target, args)
@@ -189,8 +212,10 @@ def build(platform, sources, meson, args):
         # Meson expects a target-side POSIX prefix. Stage the files on the host drive.
         install_prefix = "/"
         install_args = ["--destdir", prefix.as_posix()]
-    if args.no_asm and "-Denable_asm=false" not in meson_args:
-        meson_args.append("-Denable_asm=false")
+    # Meson's minsize preset does not turn on dav1d's default if-release trim.
+    # Remove redundant DSP kernels only when this target uses native assembly.
+    native_asm = "true" if platform != WEB_TARGET and not args.no_asm else "false"
+    meson_args.extend(["-Denable_asm=" + native_asm, "-Dtrim_dsp=" + native_asm])
     cross = target / "cross.ini"
     binaries = {"c": c, "cpp": cpp, "ar": ar, **extra_binaries}
     if strip:

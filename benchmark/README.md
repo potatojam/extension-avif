@@ -8,11 +8,11 @@ The release contains `avif.decode()` for CPU pixels and `avif.load_texture()` fo
 
 | Asset or size change | Raw bytes | gzip 9 bytes | Brotli 11 bytes |
 | --- | ---: | ---: | ---: |
-| Separate fallback WASM | 515,949 | 220,053 | 181,575 |
+| Separate fallback WASM | 483,455 | 206,840 | 170,406 |
 | Main engine WASM and engine JS increase over stock | 15,693 | 5,794 | 4,419 |
 | Startup increase including merged HTML and loader | 18,302 | 6,867 | 5,297 |
 
-The stock engine was relinked with the same SDK and flags. Compressed sizes use separate compression for each file and exclude game assets. [Sizes and hashes for both web targets](texture_bundle_sizes.json)
+The stock engine was relinked with the same SDK and flags. Compressed sizes use separate compression for each file and exclude game assets. The two engine rows come from the direct texture upload release. The fallback row describes the current decoder. [Engine comparison and historical bundle hashes](texture_bundle_sizes.json) · [Current fallback size and three-browser comparison](size.md#downloadable-decoder)
 
 ## Pixel API startup measurements
 

@@ -1,13 +1,15 @@
 // Link this test against libavif built with AVIF_LIBYUV enabled for an
 // independent reference. The shipping libavif archive omits that component.
 #include "../extension-avif/src/convert_native.h"
+#include <algorithm>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
 
-static bool Matches(int width, int height, avifPixelFormat format, avifRange range,
+static bool Matches(int width, int height, int depth, avifPixelFormat format, avifRange range,
                     avifMatrixCoefficients matrix, int alpha) {
-    avifImage* image = avifImageCreate(width, height, 8, format);
+    // An aligned crop exercises padded input strides and nonzero plane offsets.
+    avifImage* image = avifImageCreate(width + 4, height, depth, format);
     if (!image) return false;
     image->matrixCoefficients = matrix;
     image->yuvRange = range;
@@ -20,27 +22,34 @@ static bool Matches(int width, int height, avifPixelFormat format, avifRange ran
         for (uint32_t y = 0; y < avifImagePlaneHeight(image, channel); ++y) {
             for (uint32_t x = 0; x < avifImagePlaneWidth(image, channel); ++x) {
                 random = 1664525u * random + 1013904223u;
-                plane[x] = random >> 24;
+                if (depth == 8) plane[x] = random >> 24;
+                else reinterpret_cast<uint16_t*>(plane)[x] = random >> (32 - depth);
             }
             plane += avifImagePlaneRowBytes(image, channel);
         }
     }
 
+    avifImage view = {};
+    avifCropRect crop = {2, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+    ok = ok && avifImageSetViewRect(&view, image, &crop) == AVIF_RESULT_OK;
     avifRGBImage reference;
-    avifRGBImageSetDefaults(&reference, image);
+    avifRGBImageSetDefaults(&reference, &view);
     reference.depth = 8;
     reference.format = AVIF_RGB_FORMAT_RGBA;
     reference.alphaPremultiplied = AVIF_TRUE;
     ok = ok && avifRGBImageAllocatePixels(&reference) == AVIF_RESULT_OK;
-    ok = ok && avifImageYUVToRGB(image, &reference) == AVIF_RESULT_OK;
+    ok = ok && avifImageYUVToRGB(&view, &reference) == AVIF_RESULT_OK;
     const int stride = width * 4 + 8;
-    // Verify a negative stride, guard bytes, and arbitrary SIMD tail widths.
-    std::vector<uint8_t> result(stride * height, 0xab);
-    ok = ok && AvifConvertNative(image, result.data() + (height - 1) * stride, -stride);
-    for (int y = 0; ok && y < height; ++y) {
-        uint8_t* row = result.data() + (height - 1 - y) * stride;
-        ok = memcmp(row, reference.pixels + y * reference.rowBytes, width * 4) == 0;
-        for (int x = width * 4; x < stride; ++x) ok = ok && row[x] == 0xab;
+    std::vector<uint8_t> result(stride * height);
+    for (int step : {stride, -stride}) {
+        std::fill(result.begin(), result.end(), 0xab);
+        uint8_t* row = result.data() + (step < 0 ? (height - 1) * stride : 0);
+        ok = ok && AvifConvertNative(&view, row, step);
+        for (int y = 0; ok && y < height; ++y) {
+            uint8_t* actual = row + y * step;
+            ok = memcmp(actual, reference.pixels + y * reference.rowBytes, width * 4) == 0;
+            for (int x = width * 4; x < stride; ++x) ok = ok && actual[x] == 0xab;
+        }
     }
     avifRGBImageFreePixels(&reference);
     avifImageDestroy(image);
@@ -57,9 +66,17 @@ int main() {
                          AVIF_MATRIX_COEFFICIENTS_BT709, AVIF_MATRIX_COEFFICIENTS_BT2020_NCL,
                          AVIF_MATRIX_COEFFICIENTS_BT470BG, AVIF_MATRIX_COEFFICIENTS_UNSPECIFIED}) {
                         for (int alpha = 0; alpha < 3; ++alpha) {
-                            if (!Matches(width, height, format, range, matrix, alpha)) {
+                            if (!Matches(width, height, 8, format, range, matrix, alpha)) {
                                 fprintf(stderr, "Mismatch %dx%d format=%d range=%d matrix=%d alpha=%d\n",
                                         width, height, format, range, matrix, alpha);
+                                return 1;
+                            }
+                            ++count;
+                        }
+                        if (format == AVIF_PIXEL_FORMAT_YUV420) {
+                            if (!Matches(width, height, 10, format, range, matrix, 0)) {
+                                fprintf(stderr, "10-bit mismatch %dx%d range=%d matrix=%d\n",
+                                        width, height, range, matrix);
                                 return 1;
                             }
                             ++count;
@@ -69,25 +86,43 @@ int main() {
             }
         }
     }
-    // Each of these inputs belongs to the portable libavif path.
-    avifImage* other = avifImageCreate(2, 2, 8, AVIF_PIXEL_FORMAT_YUV420);
-    if (!other || avifImageAllocatePlanes(other, AVIF_PLANES_YUV) != AVIF_RESULT_OK) return 1;
-    uint8_t output[16] = {};
-    other->matrixCoefficients = AVIF_MATRIX_COEFFICIENTS_BT601;
-    other->yuvChromaSamplePosition = AVIF_CHROMA_SAMPLE_POSITION_COLOCATED;
-    bool rejected = !AvifConvertNative(other, output, 8);
-    other->yuvChromaSamplePosition = AVIF_CHROMA_SAMPLE_POSITION_UNKNOWN;
-    other->depth = 10;
-    rejected = rejected && !AvifConvertNative(other, output, 8);
-    other->depth = 8;
-    other->matrixCoefficients = AVIF_MATRIX_COEFFICIENTS_YCGCO;
-    rejected = rejected && !AvifConvertNative(other, output, 8);
-    other->matrixCoefficients = AVIF_MATRIX_COEFFICIENTS_BT601;
-    other->yuvFormat = AVIF_PIXEL_FORMAT_YUV422;
-    rejected = rejected && !AvifConvertNative(other, output, 8);
-    other->yuvFormat = AVIF_PIXEL_FORMAT_YUV420;
-    avifImageDestroy(other);
-    if (!rejected) return 1;
-    printf("%d pixel/stride comparisons and four fallback cases passed.\n", count);
+    struct Fallback {
+        int depth;
+        avifPixelFormat format;
+        bool alpha, explicit_siting, unsupported_matrix;
+    };
+    const Fallback fallbacks[] = {
+        {8, AVIF_PIXEL_FORMAT_YUV420, false, true, false},
+        {8, AVIF_PIXEL_FORMAT_YUV420, false, false, true},
+        {8, AVIF_PIXEL_FORMAT_YUV422, false, false, false},
+        {10, AVIF_PIXEL_FORMAT_YUV420, true, false, false},
+        {10, AVIF_PIXEL_FORMAT_YUV420, false, true, false},
+        {10, AVIF_PIXEL_FORMAT_YUV420, false, false, true},
+        {10, AVIF_PIXEL_FORMAT_YUV444, false, false, false},
+        {10, AVIF_PIXEL_FORMAT_YUV422, false, false, false},
+        {10, AVIF_PIXEL_FORMAT_YUV400, false, false, false},
+        {12, AVIF_PIXEL_FORMAT_YUV420, false, false, false},
+    };
+    for (const Fallback& input : fallbacks) {
+        avifImage* image = avifImageCreate(2, 2, input.depth, input.format);
+        if (!image) return 1;
+        if (avifImageAllocatePlanes(image, input.alpha ? AVIF_PLANES_ALL : AVIF_PLANES_YUV) != AVIF_RESULT_OK) {
+            avifImageDestroy(image);
+            return 1;
+        }
+        image->matrixCoefficients = input.unsupported_matrix
+            ? AVIF_MATRIX_COEFFICIENTS_YCGCO : AVIF_MATRIX_COEFFICIENTS_BT601;
+        image->yuvChromaSamplePosition = input.explicit_siting
+            ? AVIF_CHROMA_SAMPLE_POSITION_COLOCATED : AVIF_CHROMA_SAMPLE_POSITION_UNKNOWN;
+        uint8_t output[16] = {};
+        bool converted = AvifConvertNative(image, output, 8);
+        avifImageDestroy(image);
+        if (converted) {
+            fprintf(stderr, "Expected fallback at depth=%d format=%d\n", input.depth, input.format);
+            return 1;
+        }
+    }
+    printf("%d pixel cases with both output strides and %zu fallback cases passed.\n",
+           count, sizeof(fallbacks) / sizeof(fallbacks[0]));
     return 0;
 }

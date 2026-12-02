@@ -1,6 +1,6 @@
 # Native decoder size, speed, and resident memory
 
-The native extension uses dav1d for AV1 and four libyuv functions for common 8-bit textures. On the Apple M1 Max this reduced the example's decode time from **5.30 to 3.35 ms** and the 4:2:0 fixture from **5.07 to 2.34 ms**. The four-function adapter added **19,088 bytes** to a stripped decoder executable. Enabling libavif's full libyuv integration added **78,960 bytes**.
+The native extension uses dav1d for AV1. The original four libyuv functions for common 8-bit textures reduced the example's decode time on an Apple M1 Max from **5.30 to 3.35 ms** and the 4:2:0 fixture from **5.07 to 2.34 ms**. They added **19,088 bytes** to a stripped decoder executable. Enabling libavif's full libyuv integration added **78,960 bytes**. The extension now also trims redundant dav1d kernels and uses a fifth libyuv entry point for opaque 10-bit 4:2:0. [Timing, RSS and linked size for the shipped changes](native-alternatives.md#shipped-native-changes)
 
 ## Decode measurements
 
@@ -21,7 +21,7 @@ First decode of the included example took 5.92 / 3.95 / 3.93 ms respectively. Co
 | Extension adapter | 900,936 | 423,722 |
 | Full libyuv integration | 960,808 | 443,371 |
 
-The adapter wrote byte-identical RGBA to full libyuv on all four images. In the actual extension the signed destination stride also puts the first displayed scanline at the end of the Defold buffer, saving a row-flip pass. Bilinear 4:2:0 conversion uses per-row scratch storage. Higher bit depths, 4:2:2, monochrome, other matrices, explicit 4:2:0 chroma siting, and transforms that require a temporary RGBA image use libavif's portable conversion. The application links only reachable functions from the native archives.
+The adapter wrote byte-identical RGBA to full libyuv on all four images. The signed destination stride puts the first displayed scanline at the end of the Defold buffer when needed, saving a row-flip pass. Bilinear 4:2:0 conversion uses row scratch storage. The new 10-bit path uses the same range and matrix checks as the 8-bit path and requires opaque 4:2:0 with unspecified chroma positioning. Other 10-bit formats, 12-bit input, 4:2:2, monochrome, unsupported matrices, explicit 4:2:0 chroma siting and transforms that require a temporary RGBA image use libavif's portable conversion.
 
 ## Reproduce on an Apple Silicon Mac
 
@@ -70,6 +70,6 @@ cmp "$bench_dir/compact.rgba" "$bench_dir/full.rgba"
 "$bench_dir/native_pixels"
 ```
 
-The pixel test passed on arm64 macOS and as an x86-64 executable under Rosetta. It checks 1,080 combinations of image width/height, matrix, range, subsampling and alpha state against upstream libavif with full libyuv. This includes negative destination strides, padding guards, odd widths, single-pixel images, and four inputs that require the portable path.
+The pixel test passed on arm64 macOS and under x86-64 Rosetta. It compares 1,080 8-bit and 180 opaque 10-bit combinations against upstream libavif with full libyuv, each with both signs of the destination stride. It exercises padded input rows, crop offsets, output guards, odd widths and single-pixel images. Ten additional cases verify that the adapter defers to the portable path.
 
 The two game fixtures came from the January badge and portrait background in Domino Merge. Their SHA-256 digests begin with `9ef290373f17` and `454143921d8e`. The 4:2:0 variant used FFmpeg 8.0 with `-vf scale=432:768 -pix_fmt yuv420p -c:v libaom-av1 -still-picture 1 -cpu-used 8 -crf 38`. Supply a local image in place of the example to run the same harness on other art.
