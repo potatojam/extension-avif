@@ -1,2 +1,5 @@
 [bootstrap]
 main_collection = /tests/texture.collectionc
+
+[avif]
+web_texture_concurrency = 3

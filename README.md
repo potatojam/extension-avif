@@ -8,10 +8,10 @@ A native extension for loading still AVIF images at runtime on macOS, Windows, L
 
 To use this library in your Defold project, add the `extension-avif.zip` URL for the version you need to **Project → Dependencies** in `game.project`. Copy the URL from [Releases](https://github.com/potatojam/extension-avif/releases).
 
-For **1.0.0**, use this dependency URL.
+For **1.1.0**, use this dependency URL.
 
 ```text
-https://github.com/potatojam/extension-avif/releases/download/1.0.0/extension-avif.zip
+https://github.com/potatojam/extension-avif/releases/download/1.1.0/extension-avif.zip
 ```
 
 Save `game.project` and select **Project → Fetch Libraries**. The library includes the prebuilt decoders and exposes the global `avif` in your scripts. The extension has been tested with Defold 1.14.1.
@@ -80,6 +80,21 @@ On HTML5, the extension tests browser AVIF support in the merged `index.html` wh
 On WebGL, `avif.load_texture()` uploads the decoded browser image or the pixels in the fallback's memory directly to the texture, avoiding a canvas readback. Deploy the bundle's `avif/` directory alongside `index.html`, keep the merged `<head>` in custom templates, and serve the decoder as `application/wasm`.
 
 The optional `backend` argument defaults to `"auto"`. For testing, use `"native"` on native platforms, or `"browser"` or `"sidecar"` (the downloadable decoder) on HTML5.
+
+### Concurrent WebGL texture decoding
+
+By default the extension decodes one image at a time. To let the browser
+prepare up to three direct textures at once, add this setting to `game.project`.
+
+```ini
+[avif]
+web_texture_concurrency = 3
+```
+
+The range is 1–4. The limit includes decoded images waiting to upload.
+Uploads and Lua callbacks remain in submission order, at most one per engine
+update. Larger values can use more temporary memory. Native decoding,
+`avif.decode()` and the downloadable software decoder stay serial.
 
 ## Examples and benchmarks
 

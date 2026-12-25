@@ -160,6 +160,26 @@ async function checkUpload({ version, source, method }) {
         if (method === 'bitmap') check(staleImage.width === 0, 'Canceled decode leaked its ImageBitmap');
         check(AvifLibrary.avif_web_upload_texture(active, 1) === 1, 'Canceled decode replaced current image');
     }
+    // Three decoded textures can coexist while only the head uploads.
+    // Cancel the middle one and verify that the two siblings are independent.
+    const ids = [active + 1, active + 2, active + 3];
+    const pending = new Set(ids);
+    Module._avif_web_input = id => Number(pending.has(id));
+    await new Promise((resolve, reject) => {
+        Module._avif_web_error = (id, message) => reject(new Error(String(message)));
+        Module._avif_web_finish = () => reject(new Error('Lost a pending direct texture'));
+        Module._avif_web_texture_ready = (id, backend, width, height) => {
+            if (!pending.delete(id) || backend !== mode || width !== w || height !== h) {
+                reject(new Error('Incorrect concurrent texture completion'));
+            } else if (!pending.size) resolve();
+        };
+        for (const id of ids) AvifLibrary.avif_web_decode(id, bytes.length, mode, 1);
+    });
+    AvifLibrary.avif_web_discard_texture(ids[1]);
+    check(AvifLibrary.avif_web_upload_texture(ids[0], 1) === 1, 'First concurrent texture lost');
+    check(!AvifLibrary.avif_web_upload_texture(ids[1], 1), 'Discarded concurrent texture survived');
+    check(AvifLibrary.avif_web_upload_texture(ids[2], 1) === 1, 'Last concurrent texture lost');
+    check(!Object.keys(AvifWeb.textures).length, 'Retained a completed texture');
     return {rgbMax, alphaMax};
 }
 

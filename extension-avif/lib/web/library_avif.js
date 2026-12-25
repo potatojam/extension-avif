@@ -3,7 +3,7 @@ var AvifLibrary = {
         compiled: null,
         instance: null,
         idleTimer: 0,
-        texture: null,
+        textures: {},
 
         bitmap: async function(blob, method, forTexture) {
             if (method === 'bitmap') {
@@ -48,7 +48,7 @@ var AvifLibrary = {
                     throw new Error('AVIF dimensions exceed the decoder limits');
                 }
                 if (forTexture) {
-                    AvifWeb.texture = {id: id, width: width, height: height, source: image, method: method};
+                    AvifWeb.textures[id] = {width: width, height: height, source: image, method: method};
                     image = null; // The pending texture owns the bitmap until upload or cancellation.
                     return;
                 }
@@ -79,16 +79,16 @@ var AvifLibrary = {
         },
 
         discardTexture: function(id) {
-            const texture = AvifWeb.texture;
-            if (!texture || texture.id !== id) return;
-            AvifWeb.texture = null;
+            const texture = AvifWeb.textures[id];
+            if (!texture) return;
+            delete AvifWeb.textures[id];
             if (texture.codec) texture.codec.free(texture.pixels);
             else if (texture.source.close) texture.source.close();
         },
 
         uploadTexture: function(id, textureName) {
-            const texture = AvifWeb.texture;
-            if (!texture || texture.id !== id) return 0;
+            const texture = AvifWeb.textures[id];
+            if (!texture) return 0;
             let retry = false;
             try {
                 const context = GL.currentContext;
@@ -231,7 +231,7 @@ var AvifLibrary = {
                 pixels = image[0];
                 const width = image[1], height = image[2];
                 if (forTexture) {
-                    AvifWeb.texture = {id: id, width: width, height: height, codec: codec, pixels: pixels};
+                    AvifWeb.textures[id] = {width: width, height: height, codec: codec, pixels: pixels};
                     pixels = 0; // Upload or cancellation frees the secondary heap output.
                     return;
                 }
@@ -265,6 +265,7 @@ var AvifLibrary = {
                     throw new Error('Browser AVIF decoding unavailable');
                 }
             }
+            if (mode === 0 && forTexture && Module['_avif_web_defer_fallback'](id)) return;
             if (!Module['_avif_web_input'](id)) return;
             await AvifWeb.sidecar(id, size, forTexture);
             return 2;
@@ -275,8 +276,8 @@ var AvifLibrary = {
     avif_web_decode: function(id, size, mode, forTexture) {
         AvifWeb.decode(id, size, mode, forTexture).then(function(backend) {
             if (!backend || !Module['_avif_web_input'](id)) return;
-            const texture = AvifWeb.texture;
-            if (forTexture && texture && texture.id === id) {
+            const texture = AvifWeb.textures[id];
+            if (forTexture && texture) {
                 Module['_avif_web_texture_ready'](id, backend, texture.width, texture.height);
             } else {
                 Module['_avif_web_finish'](id, backend);

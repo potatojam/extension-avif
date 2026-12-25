@@ -10,6 +10,7 @@
 
 #if defined(DM_PLATFORM_HTML5)
 #include <emscripten/emscripten.h>
+#include <dmsdk/dlib/configfile.h>
 extern "C" void avif_web_decode(uint32_t id, uint32_t size, int mode, int direct_texture);
 extern "C" void avif_web_discard_texture(uint32_t id);
 #else
@@ -43,15 +44,24 @@ struct Request {
 #endif
 };
 
-// Only the head request may allocate pixels. A gallery of queued requests holds
-// references to compressed Lua strings, never an entire gallery of decoded RGBA.
+// Requests outside the bounded decode window retain only compressed input.
+// Only the queue head can upload a texture or invoke a Lua callback.
 HResourceFactory factory = 0;
 Request* head = 0;
 Request* tail = 0;
 size_t input_bytes = 0;
 uint32_t count = 0;
 uint32_t next_id = 0; // Keep increasing across engine reboots (late JS callbacks).
-#if !defined(DM_PLATFORM_HTML5)
+#if defined(DM_PLATFORM_HTML5)
+int web_texture_concurrency = 1;
+
+Request* FindRunning(uint32_t id) {
+    for (Request* r = head; r; r = r->next) {
+        if (r->id == id && r->state == RUNNING) return r;
+    }
+    return 0;
+}
+#else
 HJobContext jobs = 0;
 #endif
 
@@ -296,7 +306,10 @@ int NewGuiTexture(lua_State* L) {
 
 dmExtension::Result Initialize(dmExtension::Params* params) {
     factory = static_cast<HResourceFactory>(ExtensionParamsGetContextByName(params, RESOURCE_FACTORY_CONTEXT_NAME));
-#if !defined(DM_PLATFORM_HTML5)
+#if defined(DM_PLATFORM_HTML5)
+    int limit = ConfigFileGetInt(params->m_ConfigFile, "avif.web_texture_concurrency", 1);
+    web_texture_concurrency = limit < 1 ? 1 : (limit > 4 ? 4 : limit);
+#else
     jobs = static_cast<HJobContext>(ExtensionParamsGetContextByName(params, JOB_SYSTEM_CONTEXT_NAME));
 #endif
     const luaL_reg methods[] = {{"decode", Decode}, {"load_texture", LoadTexture}, {"cancel", Cancel}, {"new_gui_texture", NewGuiTexture}, {0, 0}};
@@ -305,14 +318,27 @@ dmExtension::Result Initialize(dmExtension::Params* params) {
     return dmExtension::RESULT_OK;
 }
 
+void StartQueued(Request* r) {
+    if (r->state != QUEUED) return;
+    if (!dmScript::IsCallbackValid(r->callback)) r->state = DONE;
+    else Dispatch(r);
+}
+
 dmExtension::Result Update(dmExtension::Params*) {
     Request* r = head;
     if (!r) return dmExtension::RESULT_OK;
-    if (r->state == QUEUED) {
-        if (!dmScript::IsCallbackValid(r->callback)) r->state = DONE;
-        else Dispatch(r);
+    StartQueued(r);
+#if defined(DM_PLATFORM_HTML5)
+    // Count completed images awaiting upload against the same limit. Stop
+    // at a pixel request or an explicit software decode to preserve ordering.
+    if (r->direct && r->backend != SIDECAR) {
+        Request* pending = r->next;
+        for (int i = 1; pending && i < web_texture_concurrency; ++i, pending = pending->next) {
+            if (pending->target.kind == AVIF_PIXELS || pending->backend == SIDECAR) break;
+            StartQueued(pending);
+        }
     }
-#if !defined(DM_PLATFORM_HTML5)
+#else
     // Jobs without a completion callback are retired immediately by the worker.
     if (r->state == RUNNING && !JobSystemGetData(jobs, r->worker)) r->state = DONE;
 #endif
@@ -343,38 +369,53 @@ dmExtension::Result Finalize(dmExtension::Params*) {
 #if defined(DM_PLATFORM_HTML5)
 extern "C" {
 EMSCRIPTEN_KEEPALIVE const uint8_t* avif_web_input(uint32_t id) {
-    return head && head->id == id && head->state == RUNNING ? head->input : 0;
+    Request* r = FindRunning(id);
+    return r ? r->input : 0;
+}
+// The fallback runs synchronously on the main thread. If the browser rejects
+// several images together, retry each in software only when it reaches the head.
+EMSCRIPTEN_KEEPALIVE int avif_web_defer_fallback(uint32_t id) {
+    Request* r = FindRunning(id);
+    if (!r) return 1;
+    if (r == head) return 0;
+    r->backend = SIDECAR;
+    r->state = QUEUED;
+    return 1;
 }
 EMSCRIPTEN_KEEPALIVE uint8_t* avif_web_allocate(uint32_t id, uint32_t width, uint32_t height) {
-    return avif_web_input(id) && AllocatePixels(head, width, height) ? head->pixels : 0;
+    Request* r = FindRunning(id);
+    return r && AllocatePixels(r, width, height) ? r->pixels : 0;
 }
 EMSCRIPTEN_KEEPALIVE void avif_web_error(uint32_t id, const char* error) {
-    if (!avif_web_input(id)) return;
-    snprintf(head->error, sizeof(head->error), "%s", error ? error : "Web AVIF decoder unavailable");
-    head->state = DONE;
+    Request* r = FindRunning(id);
+    if (!r) return;
+    snprintf(r->error, sizeof(r->error), "%s", error ? error : "Web AVIF decoder unavailable");
+    r->state = DONE;
 }
 EMSCRIPTEN_KEEPALIVE void avif_web_texture_ready(uint32_t id, int backend, uint32_t width, uint32_t height) {
-    if (!avif_web_input(id)) return;
-    if (!head->direct || !AvifValidDimensions(width, height) || (backend != BROWSER && backend != SIDECAR)) {
+    Request* r = FindRunning(id);
+    if (!r) return;
+    if (!r->direct || !AvifValidDimensions(width, height) || (backend != BROWSER && backend != SIDECAR)) {
         avif_web_error(id, "Invalid AVIF texture source");
         return;
     }
-    head->width = width;
-    head->height = height;
-    head->backend = static_cast<Backend>(backend);
-    head->finished = dmTime::GetMonotonicTime();
-    head->state = DONE;
+    r->width = width;
+    r->height = height;
+    r->backend = static_cast<Backend>(backend);
+    r->finished = dmTime::GetMonotonicTime();
+    r->state = DONE;
 }
 EMSCRIPTEN_KEEPALIVE void avif_web_finish(uint32_t id, int backend) {
-    if (!avif_web_input(id)) return;
-    if (!head->pixels || (backend != BROWSER && backend != SIDECAR)) {
+    Request* r = FindRunning(id);
+    if (!r) return;
+    if (!r->pixels || (backend != BROWSER && backend != SIDECAR)) {
         avif_web_error(id, 0);
         return;
     }
-    head->direct = false;
-    head->backend = static_cast<Backend>(backend);
-    head->finished = dmTime::GetMonotonicTime();
-    head->state = DONE;
+    r->direct = false;
+    r->backend = static_cast<Backend>(backend);
+    r->finished = dmTime::GetMonotonicTime();
+    r->state = DONE;
 }
 }
 #endif
